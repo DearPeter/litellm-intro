@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LiteLLM — 开源 AI Gateway · 统一调用 100+ 大模型</title>
+<meta name="description" content="深入了解 LiteLLM：开源 AI Gateway，用 OpenAI 格式统一调用 100+ 大模型，支持虚拟密钥、预算追踪、负载均衡、Guardrails 与 Admin 面板。">
+<style>
+:root{
+  --bg:#070b16;
+  --bg2:#0b1226;
+  --card:rgba(255,255,255,.045);
+  --card-border:rgba(255,255,255,.09);
+  --text:#e8edf9;
+  --muted:#9aa7c7;
+  --accent:#7c5cff;
+  --accent2:#22d3ee;
+  --accent3:#f472b6;
+  --green:#34d399;
+  --amber:#fbbf24;
+  --code-bg:#0d1428;
+  --radius:16px;
+  --maxw:1120px;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",Roboto,Helvetica,Arial,sans-serif;
+  --mono:"SF Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  font-family:var(--font);
+  background:var(--bg);
+  color:var(--text);
+  line-height:1.7;
+  overflow-x:hidden;
+}
+::selection{background:rgba(124,92,255,.4)}
+a{color:var(--accent2);text-decoration:none}
+a:hover{text-decoration:underline}
+.container{max-width:var(--maxw);margin:0 auto;padding:0 24px}
+
+/* backdrop glow blobs */
+.blob{position:fixed;border-radius:50%;filter:blur(110px);opacity:.5;pointer-events:none;z-index:0}
+.blob-1{width:520px;height:520px;background:radial-gradient(circle,#5b3df5,transparent 70%);top:-180px;left:-120px}
+.blob-2{width:460px;height:460px;background:radial-gradient(circle,#0ea5e9,transparent 70%);top:22%;right:-160px}
+.blob-3{width:420px;height:420px;background:radial-gradient(circle,#db2777,transparent 70%);bottom:-140px;left:28%}
+.grid-overlay{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);
+  background-size:44px 44px;mask-image:radial-gradient(ellipse 90% 60% at 50% 0%,#000 30%,transparent 75%);}
+.content-wrap{position:relative;z-index:1}
+
+/* ---------- nav ---------- */
+nav{position:sticky;top:0;z-index:50;backdrop-filter:blur(14px);background:rgba(7,11,22,.72);border-bottom:1px solid rgba(255,255,255,.07)}
+.nav-inner{max-width:var(--maxw);margin:0 auto;padding:14px 24px;display:flex;align-items:center;gap:18px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;letter-spacing:.3px;white-space:nowrap}
+.logo .train{font-size:22px}
+.logo b{background:linear-gradient(90deg,#a78bfa,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nav-links{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+.nav-links a{color:var(--muted);font-size:14px;padding:6px 12px;border-radius:8px;transition:.2s}
+.nav-links a:hover{color:#fff;background:rgba(255,255,255,.06);text-decoration:none}
+.gh-btn{display:inline-flex;align-items:center;gap:8px;background:linear-gradient(90deg,#7c5cff,#5b3df5);color:#fff!important;font-weight:600;font-size:13.5px;padding:8px 16px;border-radius:10px;white-space:nowrap;transition:.25s;box-shadow:0 4px 18px rgba(124,92,255,.35)}
+.gh-btn:hover{transform:translateY(-1px);box-shadow:0 8px 26px rgba(124,92,255,.5);text-decoration:none}
+
+/* ---------- hero ---------- */
+.hero{padding:96px 0 72px;text-align:center;position:relative}
+.hero .badge{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--accent2);background:rgba(34,211,238,.09);border:1px solid rgba(34,211,238,.25);padding:6px 14px;border-radius:999px;margin-bottom:26px}
+.hero .badge .dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);animation:pulse 1.8s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.hero h1{font-size:clamp(40px,7vw,72px);font-weight:800;letter-spacing:-1.5px;line-height:1.15;margin-bottom:22px}
+.hero h1 .grad{background:linear-gradient(92deg,#a78bfa 0%,#7c5cff 30%,#22d3ee 70%,#34d399 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .sub{font-size:clamp(16px,2.4vw,21px);color:var(--muted);max-width:760px;margin:0 auto 36px}
+.hero .cta-row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:13px 26px;border-radius:12px;font-weight:600;font-size:15px;transition:.25s;cursor:pointer}
+.btn-primary{background:linear-gradient(90deg,#7c5cff,#5b3df5);color:#fff;box-shadow:0 6px 24px rgba(124,92,255,.4)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 12px 32px rgba(124,92,255,.55);text-decoration:none}
+.btn-ghost{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.16);color:var(--text)}
+.btn-ghost:hover{background:rgba(255,255,255,.1);transform:translateY(-2px);text-decoration:none}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:64px;text-align:left}
+.stat{background:var(--card);border:1px solid var(--card-border);border-radius:var(--radius);padding:22px 24px;backdrop-filter:blur(8px);transition:.3s}
+.stat:hover{transform:translateY(-4px);border-color:rgba(124,92,255,.45);box-shadow:0 12px 34px rgba(124,92,255,.16)}
+.stat .num{font-size:clamp(22px,3vw,32px);font-weight:800;font-family:var(--mono);background:linear-gradient(92deg,#c4b5fd,#67e8f9);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stat .lbl{font-size:13px;color:var(--muted);margin-top:4px}
+.stat .lbl b{color:var(--text);font-weight:600}
+
+/* ---------- sections ---------- */
+section{padding:84px 0}
+.sec-tag{display:inline-block;font-size:12.5px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--accent2);background:rgba(34,211,238,.08);border:1px solid rgba(34,211,238,.2);padding:5px 14px;border-radius:999px;margin-bottom:16px}
+h2{font-size:clamp(28px,4.5vw,42px);font-weight:800;letter-spacing:-.5px;margin-bottom:14px}
+.sec-desc{color:var(--muted);font-size:16.5px;max-width:760px;margin-bottom:44px}
+h3{font-size:19px;font-weight:700;margin-bottom:10px}
+
+/* reveal animation */
+.reveal{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .7s ease}
+.reveal.in{opacity:1;transform:none}
+
+/* ---------- what is ---------- */
+.what-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:28px;align-items:stretch}
+.what-card{background:var(--card);border:1px solid var(--card-border);border-radius:var(--radius);padding:30px;backdrop-filter:blur(8px)}
+.what-card p{color:var(--muted);font-size:15.5px}
+.what-card p+p{margin-top:12px}
+.what-card strong{color:var(--text)}
+.pill-list{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.pill{font-size:13px;padding:7px 14px;border-radius:999px;background:rgba(124,92,255,.12);border:1px solid rgba(124,92,255,.3);color:#c9bfff}
+.highlight-nums{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.hnum{background:rgba(52,211,153,.07);border:1px solid rgba(52,211,153,.22);border-radius:14px;padding:18px;text-align:center}
+.hnum .v{font-size:26px;font-weight:800;font-family:var(--mono);color:var(--green)}
+.hnum .k{font-size:12.5px;color:var(--muted);margin-top:2px}
+
+/* ---------- pain / value ---------- */
+.pain-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.pain{background:var(--card);border:1px solid var(--card-border);border-radius:var(--radius);padding:24px;transition:.3s}
+.pain:hover{border-color:rgba(244,114,182,.4);transform:translateY(-4px)}
+.pain .ic{font-size:26px;margin-bottom:12px}
+.pain h3{font-size:16.5px}
+.pain p{font-size:14px;color:var(--muted)}
+
+/* ---------- compare (SDK vs Gateway) ---------- */
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.cmp{background:var(--card);border:1px solid var(--card-border);border-radius:20px;padding:30px;position:relative;overflow:hidden;backdrop-filter:blur(8px)}
+.cmp::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.cmp.alt::before{background:linear-gradient(90deg,var(--accent3),var(--accent))}
+.cmp .tagline{font-size:13px;color:var(--muted);margin-bottom:18px}
+.cmp ul{list-style:none;display:flex;flex-direction:column;gap:10px}
+.cmp li{font-size:14.5px;color:var(--text);display:flex;gap:10px;align-items:flex-start}
+.cmp li::before{content:"✓";color:var(--green);font-weight:800;flex-shrink:0;margin-top:1px}
+.cmp .who{margin-top:18px;font-size:13px;color:var(--accent2);background:rgba(34,211,238,.07);border:1px solid rgba(34,211,238,.2);padding:8px 12px;border-radius:10px;display:inline-block}
+
+/* ---------- code ---------- */
+.code-section{background:linear-gradient(180deg,rgba(124,92,255,.05),transparent 60%)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:-1px}
+.tab{font-size:13.5px;padding:10px 18px;border-radius:12px 12px 0 0;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-bottom:none;color:var(--muted);cursor:pointer;transition:.2s;font-family:var(--mono)}
+.tab:hover{color:#fff}
+.tab.active{background:var(--code-bg);color:#fff;border-color:rgba(124,92,255,.35)}
+.codebox{border:1px solid rgba(124,92,255,.28);border-radius:0 16px 16px 16px;overflow:hidden;background:var(--code-bg);box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.codebox.flat{border-radius:16px}
+.code-head{display:flex;align-items:center;gap:8px;padding:12px 16px;background:rgba(255,255,255,.03);border-bottom:1px solid rgba(255,255,255,.06)}
+.code-head .dots{display:flex;gap:6px}
+.code-head .dots i{width:11px;height:11px;border-radius:50%;display:block}
+.code-head .dots i:nth-child(1){background:#ff5f57}.code-head .dots i:nth-child(2){background:#febc2e}.code-head .dots i:nth-child(3){background:#28c840}
+.code-head .fname{margin-left:8px;font-family:var(--mono);font-size:12.5px;color:var(--muted)}
+.copy-btn{margin-left:auto;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:var(--muted);font-size:12px;padding:5px 12px;border-radius:8px;cursor:pointer;transition:.2s;font-family:var(--font)}
+.copy-btn:hover{color:#fff;background:rgba(255,255,255,.12)}
+pre{overflow-x:auto;padding:20px 22px;font-size:13.5px;line-height:1.65;font-family:var(--mono)}
+.panel{display:none}
+.panel.active{display:block;animation:fade .35s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* token colors */
+.tok-k{color:#c792ea}.tok-f{color:#82aaff}.tok-s{color:#c3e88d}.tok-n{color:#f78c6c}.tok-c{color:#5c6b8a;font-style:italic}.tok-p{color:#89ddff}.tok-v{color:#ffcb6b}
+
+/* ---------- features ---------- */
+.feat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.feat{background:var(--card);border:1px solid var(--card-border);border-radius:var(--radius);padding:26px;transition:.3s;position:relative;overflow:hidden}
+.feat::after{content:"";position:absolute;right:-40px;top:-40px;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,rgba(124,92,255,.18),transparent 70%);opacity:0;transition:.4s}
+.feat:hover{transform:translateY(-5px);border-color:rgba(124,92,255,.4)}
+.feat:hover::after{opacity:1}
+.feat .ic{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:23px;margin-bottom:16px;background:linear-gradient(135deg,rgba(124,92,255,.2),rgba(34,211,238,.14));border:1px solid rgba(124,92,255,.3)}
+.feat h3{font-size:16.5px}
+.feat p{font-size:14px;color:var(--muted)}
+
+/* ---------- providers ---------- */
+.providers{background:linear-gradient(180deg,rgba(34,211,238,.04),transparent 55%)}
+.prov-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.prov{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--card-border);border-radius:12px;padding:12px 14px;font-size:13.5px;transition:.25s}
+.prov:hover{border-color:rgba(34,211,238,.45);transform:translateY(-2px);background:rgba(34,211,238,.05)}
+.prov .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;background:var(--green)}
+.prov .dot.cloud{background:var(--accent2)}
+.prov .dot.self{background:var(--amber)}
+.prov-caption{margin-top:20px;font-size:13px;color:var(--muted)}
+.prov-caption .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 6px 0 14px}
+.prov-caption .dot.cloud{background:var(--accent2)}
+.prov-caption .dot.self{background:var(--amber)}
+
+/* ---------- perf / deployment ---------- */
+.perf-wrap{display:grid;grid-template-columns:1.2fr 1fr;gap:28px;align-items:center}
+.perf-card{background:var(--card);border:1px solid var(--card-border);border-radius:20px;padding:30px}
+.perf-big{font-size:52px;font-weight:800;font-family:var(--mono);background:linear-gradient(92deg,#67e8f9,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
+.perf-big small{font-size:18px;font-weight:600}
+.perf-stats{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
+.pstat{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:14px 16px}
+.pstat b{font-family:var(--mono);color:var(--green);font-size:17px}
+.pstat span{display:block;font-size:12.5px;color:var(--muted)}
+.deploy-list{display:flex;flex-direction:column;gap:12px}
+.deploy{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--card-border);border-radius:14px;padding:16px 18px;transition:.25s}
+.deploy:hover{transform:translateX(5px);border-color:rgba(124,92,255,.45)}
+.deploy .ic{font-size:22px;width:42px;height:42px;border-radius:10px;background:rgba(124,92,255,.12);border:1px solid rgba(124,92,255,.28);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.deploy .t{font-size:14.5px;font-weight:600}
+.deploy .d{font-size:12.5px;color:var(--muted)}
+
+/* ---------- adopters / quotes ---------- */
+.adopters{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:30px}
+.adopt{font-size:15px;font-weight:700;padding:12px 22px;border-radius:12px;background:var(--card);border:1px solid var(--card-border);color:var(--text);transition:.25s;letter-spacing:.3px}
+.adopt:hover{border-color:var(--accent2);transform:translateY(-3px);box-shadow:0 10px 28px rgba(34,211,238,.14)}
+.adopt .tag{display:block;font-size:11px;color:var(--muted);font-weight:500;letter-spacing:.6px}
+
+/* ---------- license / enterprise ---------- */
+.lic-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.lic{background:var(--card);border:1px solid var(--card-border);border-radius:20px;padding:28px}
+.lic.ent{border-color:rgba(244,114,182,.35);background:linear-gradient(160deg,rgba(244,114,182,.08),var(--card) 55%)}
+.lic .title{font-size:18px;font-weight:800;margin-bottom:6px}
+.lic .price{font-family:var(--mono);font-size:15px;color:var(--green);margin-bottom:14px}
+.lic ul{list-style:none;display:flex;flex-direction:column;gap:8px}
+.lic li{font-size:13.8px;color:var(--muted);display:flex;gap:9px}
+.lic li::before{content:"✓";color:var(--green);font-weight:800}
+.lic.ent li::before{color:var(--accent3)}
+
+/* ---------- timeline ---------- */
+.timeline{position:relative;margin-top:10px;padding-left:34px}
+.timeline::before{content:"";position:absolute;left:9px;top:6px;bottom:6px;width:2px;background:linear-gradient(180deg,var(--accent),var(--accent2),var(--accent3))}
+.tl-item{position:relative;margin-bottom:30px}
+.tl-item::before{content:"";position:absolute;left:-31px;top:7px;width:12px;height:12px;border-radius:50%;background:var(--bg);border:3px solid var(--accent);box-shadow:0 0 14px rgba(124,92,255,.6)}
+.tl-date{font-family:var(--mono);font-size:13px;color:var(--accent2);font-weight:700}
+.tl-title{font-size:16.5px;font-weight:700;margin-top:2px}
+.tl-desc{font-size:14px;color:var(--muted)}
+
+/* ---------- refs / footer ---------- */
+.refs{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.ref{background:var(--card);border:1px solid var(--card-border);border-radius:14px;padding:18px;transition:.25s}
+.ref:hover{border-color:rgba(124,92,255,.5);transform:translateY(-3px);text-decoration:none}
+.ref .t{font-weight:700;font-size:14.5px;color:var(--text)}
+.ref .d{font-size:12.5px;color:var(--muted);margin-top:4px;font-family:var(--mono)}
+footer{border-top:1px solid rgba(255,255,255,.07);padding:34px 0 44px;color:var(--muted);font-size:13.5px;text-align:center}
+footer .heart{color:var(--accent3)}
+
+/* ---------- responsive ---------- */
+@media(max-width:960px){
+  .what-grid,.compare,.perf-wrap,.lic-grid{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .feat-grid,.pain-grid{grid-template-columns:repeat(2,1fr)}
+  .prov-grid{grid-template-columns:repeat(3,1fr)}
+  .refs{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:620px){
+  section{padding:60px 0}
+  .feat-grid,.pain-grid,.prov-grid{grid-template-columns:1fr}
+  .stats{grid-template-columns:1fr 1fr;gap:10px}
+  .stat{padding:16px}
+  .nav-links{display:none}
+  .refs{grid-template-columns:1fr}
+  .perf-stats{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+<div class="blob blob-3"></div>
+<div class="grid-overlay"></div>
+
+<nav>
+  <div class="nav-inner">
+    <div class="logo"><span class="train">🚅</span><span>Lite<b>LLM</b></span></div>
+    <div class="nav-links">
+      <a href="#about">简介</a>
+      <a href="#usage">使用方式</a>
+      <a href="#quickstart">快速开始</a>
+      <a href="#features">核心功能</a>
+      <a href="#providers">提供商</a>
+      <a href="#deploy">部署</a>
+      <a href="#license">许可</a>
+    </div>
+    <a class="gh-btn" href="https://github.com/BerriAI/litellm" target="_blank" rel="noopener">⭐ GitHub 57.2k</a>
+  </div>
+</nav>
+
+<div class="content-wrap">
+
+<!-- ================= HERO ================= -->
+<header class="hero container">
+  <div class="badge"><span class="dot"></span>Open Source · Y Combinator W23 · MIT License</div>
+  <h1>一个接口，调用<span class="grad"> 100+ 大模型</span><br>LiteLLM 开源 AI Gateway</h1>
+  <p class="sub">LiteLLM 是拥有 <b style="color:#fff">Rust 核心 + Python SDK</b> 的 AI 网关，用熟悉的 <b style="color:#fff">OpenAI 格式</b>统一调用 OpenAI、Anthropic、Gemini、Bedrock、Azure 等 100+ 提供商——支持虚拟密钥、成本追踪、负载均衡、Guardrails 与可视化管理面板，可自托管、可上生产。</p>
+  <div class="cta-row">
+    <a class="btn btn-primary" href="#quickstart">🚀 快速开始</a>
+    <a class="btn btn-ghost" href="https://docs.litellm.ai" target="_blank" rel="noopener">📖 官方文档</a>
+    <a class="btn btn-ghost" href="https://github.com/BerriAI/litellm" target="_blank" rel="noopener">⌥ GitHub 仓库</a>
+  </div>
+  <div class="stats">
+    <div class="stat reveal"><div class="num" data-count="57234">0</div><div class="lbl">GitHub <b>Stars</b>（持续增长）</div></div>
+    <div class="stat reveal"><div class="num" data-count="10882">0</div><div class="lbl">GitHub <b>Forks</b></div></div>
+    <div class="stat reveal"><div class="num" data-count="100" data-suffix="+">0</div><div class="lbl">支持 <b>LLM 提供商</b></div></div>
+    <div class="stat reveal"><div class="num">v1.98</div><div class="lbl">最新版本 · <b>PyPI</b>（2026-08）</div></div>
+  </div>
+</header>
+
+<!-- ================= ABOUT ================= -->
+<section id="about">
+  <div class="container">
+    <div class="sec-tag reveal">What is LiteLLM</div>
+    <h2 class="reveal">什么是 LiteLLM？</h2>
+    <div class="what-grid">
+      <div class="what-card reveal">
+        <p><strong>LiteLLM</strong> 是一个开源的 <strong>AI Gateway（AI 网关）</strong>，它为 100+ 家大模型提供商提供一个<b>统一的接口</b>。你可以把它当作一个"LLM 路由器"——从任意提供商调用模型，都遵循同一个 OpenAI 兼容格式，无需为每个厂商学习不同的 SDK、认证方式、请求格式与错误处理。</p>
+        <p>它由 Y Combinator W23 孵化的团队 <strong>BerriAI</strong> 维护，2023 年 7 月创建，如今是 LLMOps 领域最流行的开源网关项目之一，被 <strong>Netflix、Stripe、OpenAI Agents SDK、Google ADK、OpenHands</strong> 等团队采用。</p>
+        <div class="pill-list">
+          <span class="pill">统一 API</span>
+          <span class="pill">Drop-in OpenAI 兼容</span>
+          <span class="pill">虚拟密钥</span>
+          <span class="pill">成本追踪</span>
+          <span class="pill">负载均衡</span>
+          <span class="pill">Guardrails</span>
+          <span class="pill">Admin UI</span>
+          <span class="pill">MCP 网关</span>
+          <span class="pill">A2A Agents</span>
+          <span class="pill">Rust 内核</span>
+        </div>
+      </div>
+      <div class="highlight-nums reveal">
+        <div class="hnum"><div class="v">8ms</div><div class="k">P95 延迟 @ 1k RPS（官方基准）</div></div>
+        <div class="hnum"><div class="v">100+</div><div class="k">LLM 提供商，一个 OpenAI 格式</div></div>
+        <div class="hnum"><div class="v">MIT</div><div class="k">开源许可证（核心代码）</div></div>
+        <div class="hnum"><div class="v">1.98.0</div><div class="k">最新 PyPI 版本 · Python ≥3.10</div></div>
+      </div>
+    </div>
+
+    <div class="pain-grid" style="margin-top:28px">
+      <div class="pain reveal"><div class="ic">😵‍💫</div><h3>SDK 碎片化</h3><p>每个厂商都有自己的 SDK、认证方式和请求格式，接入 N 家就要维护 N 套代码。</p></div>
+      <div class="pain reveal"><div class="ic">🧮</div><h3>成本不可见</h3><p>多团队、多项目使用不同模型，月底对账全靠 Excel，超支也无从追责。</p></div>
+      <div class="pain reveal"><div class="ic">🔑</div><h3>密钥裸奔</h3><p>把真实 API Key 分发到每个开发者/客户端，泄露即损失，无法按用户隔离权限。</p></div>
+      <div class="pain reveal"><div class="ic">🛰️</div><h3>故障无兜底</h3><p>单个模型/供应商限流或宕机，全链路瘫痪，缺少自动重试与故障转移。</p></div>
+      <div class="pain reveal"><div class="ic">📊</div><h3>观测黑洞</h3><p>Token 用量、延迟、错误率、Prompt 审计没有统一视图，也无从与 Langfuse 等工具对接。</p></div>
+      <div class="pain reveal"><div class="ic">🧱</div><h3>治理缺失</h3><p>内容安全、PII 脱敏、速率限制等策略无法在团队层面统一强制执行。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= USAGE ================= -->
+<section id="usage" style="padding-top:20px">
+  <div class="container">
+    <div class="sec-tag reveal">Two Ways</div>
+    <h2 class="reveal">两种使用方式：Python SDK 或 AI Gateway</h2>
+    <p class="sec-desc reveal">LiteLLM 既可以作为库直接嵌入你的 Python 代码，也可以部署为独立的网关服务，为整个团队提供统一入口。</p>
+    <div class="compare">
+      <div class="cmp reveal">
+        <h3>🧩 LiteLLM Python SDK</h3>
+        <div class="tagline">在代码中直接使用 · 适合个人开发者/应用内集成</div>
+        <ul>
+          <li>同一 <code style="font-family:var(--mono)">completion()</code> 接口调用 100+ 模型</li>
+          <li>输出格式统一，无需重学每家 API</li>
+          <li>内置 <strong>Router</strong>：多部署的重试 / 回退 / 负载均衡</li>
+          <li>OpenAI 兼容的异常错误处理</li>
+          <li>观测性回调：Langfuse、Lunary、MLflow 等一键接入</li>
+          <li>异步 API、流式输出、函数调用开箱即用</li>
+        </ul>
+        <span class="who">适用：构建 LLM 应用的开发者</span>
+      </div>
+      <div class="cmp alt reveal">
+        <h3>🚅 LiteLLM AI Gateway（Proxy）</h3>
+        <div class="tagline">集中式网关服务 · 适合团队 / 平台 / 生产环境</div>
+        <ul>
+          <li><strong>虚拟密钥</strong>：为团队、项目、用户签发受限 Key</li>
+          <li>多租户<strong>成本追踪与预算</strong>管理（按项目/用户）</li>
+          <li>认证授权、限流、Guardrails、缓存、日志规则按项目定制</li>
+          <li>Admin Dashboard：用量、延迟、成本可视化面板</li>
+          <li>OpenAI 格式 0 改造接入：只改 <code style="font-family:var(--mono)">base_url</code> 即可</li>
+          <li>Postgres + Redis 支撑，Helm / Terraform 一键上云</li>
+        </ul>
+        <span class="who">适用：GenAI 平台 / ML 基础设施团队</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= QUICKSTART ================= -->
+<section id="quickstart" class="code-section">
+  <div class="container">
+    <div class="sec-tag reveal">Quickstart</div>
+    <h2 class="reveal">5 分钟快速开始</h2>
+    <p class="sec-desc reveal">从 Python SDK 到代理服务器，再到 Docker 部署，四步上手。</p>
+
+    <div class="tabs reveal">
+      <button class="tab active" data-tab="t1">① SDK 调用</button>
+      <button class="tab" data-tab="t2">② 启动代理</button>
+      <button class="tab" data-tab="t3">③ OpenAI 客户端接入</button>
+      <button class="tab" data-tab="t4">④ Docker / K8s 部署</button>
+    </div>
+    <div class="codebox reveal" style="border-radius:0 16px 16px 16px">
+      <div class="code-head"><span class="dots"><i></i><i></i><i></i></span><span class="fname" id="fname">python_sdk.py</span><button class="copy-btn" onclick="copyCode()">📋 复制</button></div>
+
+      <div id="t1" class="panel active"><pre><span class="tok-c"># 安装：uv add litellm  或  pip install litellm</span>
+<span class="tok-k">from</span> litellm <span class="tok-k">import</span> completion
+<span class="tok-k">import</span> os
+
+os.environ[<span class="tok-s">"OPENAI_API_KEY"</span>]     = <span class="tok-s">"your-openai-key"</span>
+os.environ[<span class="tok-s">"ANTHROPIC_API_KEY"</span>] = <span class="tok-s">"your-anthropic-key"</span>
+
+<span class="tok-c"># OpenAI —— 模型名前缀指定提供商</span>
+resp = completion(model=<span class="tok-s">"openai/gpt-4o"</span>,
+                  messages=[{<span class="tok-s">"role"</span>: <span class="tok-s">"user"</span>, <span class="tok-s">"content"</span>: <span class="tok-s">"Hello!"</span>}])
+
+<span class="tok-c"># Anthropic —— 同样的接口，同样的格式</span>
+resp = completion(model=<span class="tok-s">"anthropic/claude-sonnet-4-20250514"</span>,
+                  messages=[{<span class="tok-s">"role"</span>: <span class="tok-s">"user"</span>, <span class="tok-s">"content"</span>: <span class="tok-s">"Hello!"</span>}])
+
+print(resp.choices[<span class="tok-n">0</span>].message.content)</pre></div>
+
+      <div id="t2" class="panel"><pre><span class="tok-c"># 一行命令启动代理服务器（uv tool 安装）</span>
+uv tool install <span class="tok-s">'litellm[proxy]'</span>
+litellm --model gpt-4o
+<span class="tok-c"># 代理默认监听 http://0.0.0.0:4000</span>
+
+<span class="tok-c"># 或用 config.yaml 管理多模型 + 虚拟密钥</span>
+<span class="tok-c"># config.yaml</span>
+model_list:
+  - model_name: gpt-4o
+    litellm_params:
+      model: openai/gpt-4o
+      api_key: os.environ/OPENAI_API_KEY
+  - model_name: claude-sonnet
+    litellm_params:
+      model: anthropic/claude-sonnet-4
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+<span class="tok-c"># 启动：litellm --config config.yaml --port 4000</span></pre></div>
+
+      <div id="t3" class="panel"><pre><span class="tok-k">import</span> openai
+
+<span class="tok-c"># 把 base_url 指向 LiteLLM 代理即可，代码零改动</span>
+client = openai.OpenAI(
+    api_key=<span class="tok-s">"anything"</span>,              <span class="tok-c"># LiteLLM 虚拟密钥</span>
+    base_url=<span class="tok-s">"http://0.0.0.0:4000"</span>
+)
+
+resp = client.chat.completions.create(
+    model=<span class="tok-s">"gpt-4o"</span>,
+    messages=[{<span class="tok-s">"role"</span>: <span class="tok-s">"user"</span>, <span class="tok-s">"content"</span>: <span class="tok-s">"Hello!"</span>}]
+)
+<span class="tok-c"># 同一次会话里也能无缝切换到 claude-sonnet / gemini / llama……</span></pre></div>
+
+      <div id="t4" class="panel"><pre><span class="tok-c"># Docker 快速部署（含 Admin UI 面板）</span>
+docker run -d --name litellm-proxy \
+  -p <span class="tok-n">4000</span>:<span class="tok-n">4000</span> \
+  -v <span class="tok-v">$(pwd)</span>/config.yaml:/app/config.yaml \
+  ghcr.io/berriai/litellm:main-stable \
+  --config /app/config.yaml --detailed_debug
+
+<span class="tok-c"># Kubernetes / Helm</span>
+helm repo add litellm https://berriai.github.io/litellm-helm
+helm upgrade --install litellm litellm/litellm \
+  --set connectionString=<span class="tok-s">"postgres://user:pass@host:5432/litellm"</span>
+
+<span class="tok-c"># 云上：Terraform 模块（官方 Terraform Registry）</span>
+<span class="tok-c"># AWS:  ECS Fargate + Aurora + ElastiCache + ALB</span>
+<span class="tok-c"># GCP:  Cloud Run + Cloud SQL + Memorystore + LB</span>
+module <span class="tok-s">"litellm"</span> { source = <span class="tok-s">"BerriAI/litellm/aws"</span> }</pre></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= FEATURES ================= -->
+<section id="features">
+  <div class="container">
+    <div class="sec-tag reveal">Core Features</div>
+    <h2 class="reveal">生产级网关，开箱即用</h2>
+    <p class="sec-desc reveal">无论你是单机小项目还是千 QPS 的企业平台，LiteLLM 都能提供网关所需的完整能力。</p>
+    <div class="feat-grid">
+      <div class="feat reveal"><div class="ic">🗝️</div><h3>虚拟密钥 Virtual Keys</h3><p>为团队、项目、乃至每个用户签发独立 Key，支持权限隔离、限流、预算上限，密钥泄露可单点吊销。</p></div>
+      <div class="feat reveal"><div class="ic">💰</div><h3>成本追踪与预算</h3><p>多租户用量统计：按 Key / 用户 / 团队 / 模型核算 Token 与费用，设置预算后自动拦截超额请求。</p></div>
+      <div class="feat reveal"><div class="ic">⚖️</div><h3>负载均衡与故障转移</h3><p>Router 在多部署之间分发请求，自动重试、健康检查、按权重路由，单点故障自动切换。</p></div>
+      <div class="feat reveal"><div class="ic">🛡️</div><h3>Guardrails 守卫</h3><p>在请求前后挂接内容安全、PII 脱敏、Prompt 注入防护等策略，团队级统一强制执行。</p></div>
+      <div class="feat reveal"><div class="ic">⏱️</div><h3>限流与缓存</h3><p>基于 Redis 的 Rate Limit；语义/文本缓存命中直接返回，显著降低延迟与成本。</p></div>
+      <div class="feat reveal"><div class="ic">📈</div><h3>Admin 管理面板</h3><p>内置 Dashboard：实时监控成功率、延迟、成本、用量排行，管理 Key 与模型配置。</p></div>
+      <div class="feat reveal"><div class="ic">🔌</div><h3>可观测性集成</h3><p>回调对接 Langfuse、Lunary、MLflow、Prometheus、Sentry 等，日志/追踪/告警闭环。</p></div>
+      <div class="feat reveal"><div class="ic">🔗</div><h3>MCP 网关</h3><p>将任意 MCP Server 暴露为 OpenAI 工具，Cursor、Claude、自研 Agent 都能直接调用。</p></div>
+      <div class="feat reveal"><div class="ic">🤝</div><h3>A2A Agent 互操作</h3><p>原生支持 A2A 协议，代理 LangGraph、Vertex Agent Engine 等 Agent，充当 Agent 网关。</p></div>
+      <div class="feat reveal"><div class="ic">📦</div><h3>全套端点</h3><p>不止对话：/chat/completions、/responses、/embeddings、/images、/audio、/batches、/rerank 全覆盖。</p></div>
+      <div class="feat reveal"><div class="ic">🚀</div><h3>Rust 内核</h3><p>新一代 Rust 核心提供极致性能：官方基准 P95 延迟 <b>8ms @ 1k RPS</b>，保持 Python SDK 的开发体验。</p></div>
+      <div class="feat reveal"><div class="ic">🏢</div><h3>企业级能力</h3><p>SSO 单点登录、审计日志、自定义 SLA、专属支持与商业许可功能，满足合规要求。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PROVIDERS ================= -->
+<section id="providers" class="providers">
+  <div class="container">
+    <div class="sec-tag reveal">100+ Providers</div>
+    <h2 class="reveal">写一次，处处调用</h2>
+    <p class="sec-desc reveal">云厂商、开源模型、本地推理、聚合平台——所有主流提供商都遵循同一套 OpenAI 格式。</p>
+    <div class="prov-grid">
+      <div class="prov reveal"><span class="dot cloud"></span>OpenAI</div>
+      <div class="prov reveal"><span class="dot cloud"></span>Anthropic Claude</div>
+      <div class="prov reveal"><span class="dot cloud"></span>Google Gemini</div>
+      <div class="prov reveal"><span class="dot cloud"></span>Vertex AI</div>
+      <div class="prov reveal"><span class="dot cloud"></span>AWS Bedrock</div>
+      <div class="prov reveal"><span class="dot cloud"></span>Azure OpenAI</div>
+      <div class="prov reveal"><span class="dot cloud"></span>Azure AI Foundry</div>
+      <div class="prov reveal"><span class="dot cloud"></span>Mistral AI</div>
+      <div class="prov reveal"><span class="dot cloud"></span>Cohere</div>
+      <div class="prov reveal"><span class="dot cloud"></span>IBM watsonx</div>
+      <div class="prov reveal"><span class="dot cloud"></span>xAI Grok</div>
+      <div class="prov reveal"><span class="dot cloud"></span>Amazon Nova</div>
+      <div class="prov reveal"><span class="dot cloud"></span>DeepSeek</div>
+      <div class="prov reveal"><span class="dot cloud"></span>阿里云 DashScope</div>
+      <div class="prov reveal"><span class="dot cloud"></span>Moonshot 月之暗面</div>
+      <div class="prov reveal"><span class="dot cloud"></span>Volcengine 火山引擎</div>
+      <div class="prov reveal"><span class="dot cloud"></span>ModelScope 魔搭</div>
+      <div class="prov reveal"><span class="dot cloud"></span>OpenRouter 聚合</div>
+      <div class="prov reveal"><span class="dot cloud"></span>Groq</div>
+      <div class="prov reveal"><span class="dot cloud"></span>Fireworks AI</div>
+      <div class="prov reveal"><span class="dot cloud"></span>Together AI</div>
+      <div class="prov reveal"><span class="dot cloud"></span>NVIDIA NIM</div>
+      <div class="prov reveal"><span class="dot self"></span>Ollama 本地</div>
+      <div class="prov reveal"><span class="dot self"></span>vLLM 自部署</div>
+      <div class="prov reveal"><span class="dot self"></span>Hugging Face</div>
+      <div class="prov reveal"><span class="dot self"></span>LM Studio</div>
+      <div class="prov reveal"><span class="dot self"></span>Llamafile</div>
+      <div class="prov reveal"><span class="dot self"></span>自定义 OpenAI 兼容服务</div>
+    </div>
+    <div class="prov-caption reveal">
+      <span class="dot cloud"></span>云服务 / 托管 API　<span class="dot self"></span>本地 / 自托管推理
+      <span style="margin-left:14px">完整列表（含 Falcon、Cerebras、Perplexity、Sambanova、Watsonx 等 100+ 家）见 <a href="https://docs.litellm.ai/docs/providers" target="_blank" rel="noopener">官方 Providers 文档</a></span>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PERFORMANCE ================= -->
+<section id="perf">
+  <div class="container">
+    <div class="perf-wrap">
+      <div class="reveal">
+        <div class="sec-tag">Performance</div>
+        <h2>性能与成本双优</h2>
+        <p class="sec-desc" style="margin-bottom:0">网关的每一毫秒延迟都会摊到每次调用上。LiteLLM 用 Rust 重写核心之后，在官方基准测试中做到了极致的代理开销，同时提供 20+ 家聚合商的"价格路由器"，自动帮你挑选最便宜的模型端点。</p>
+      </div>
+      <div class="perf-card reveal">
+        <div class="perf-big">8ms <small>P95</small></div>
+        <div style="color:var(--muted);font-size:14px">延迟基准 @ 1k RPS（官方 CodSpeed / 基准页面）</div>
+        <div class="perf-stats">
+          <div class="pstat"><b>1k RPS</b><span>单实例吞吐基准</span></div>
+          <div class="pstat"><b>100+</b><span>提供商统一接口</span></div>
+          <div class="pstat"><b>-stable</b><span>稳定镜像经 12 小时压测</span></div>
+          <div class="pstat"><b>cosign</b><span>镜像签名，供应链可验证</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= DEPLOY ================= -->
+<section id="deploy" style="padding-top:0">
+  <div class="container">
+    <div class="sec-tag reveal">Deployment</div>
+    <h2 class="reveal">任意环境，一键部署</h2>
+    <p class="sec-desc reveal">从小白到 SRE，总有一种方式适合你。</p>
+    <div class="deploy-list">
+      <div class="deploy reveal"><div class="ic">🐳</div><div><div class="t">Docker 镜像（GHCR）</div><div class="d">ghcr.io/berriai/litellm:main-stable · 所有镜像经 cosign 签名，支持供应链验证</div></div></div>
+      <div class="deploy reveal"><div class="ic">☸️</div><div><div class="t">Helm Chart（Kubernetes）</div><div class="d">官方 Helm 仓库，config.yaml 直接映射为 Gateway 配置</div></div></div>
+      <div class="deploy reveal"><div class="ic">🌩️</div><div><div class="t">Terraform（AWS / GCP）</div><div class="d">官方模块（Terraform Registry）：ECS Fargate/Run + 托管 Postgres + Redis + LB，组件化拆分</div></div></div>
+      <div class="deploy reveal"><div class="ic">🖥️</div><div><div class="t">Render / Railway 一键部署</div><div class="d">模板即点即用，适合快速体验完整网关 + Admin UI</div></div></div>
+      <div class="deploy reveal"><div class="ic">☁️</div><div><div class="t">Hosted LiteLLM（官方托管版）</div><div class="d">不想自运维？官方提供托管 Proxy，含企业版全部功能</div></div></div>
+      <div class="deploy reveal"><div class="ic">📦</div><div><div class="t">pip / uv 裸运行</div><div class="d">开发环境一条命令：litellm --model gpt-4o，零依赖即可起一个本地代理</div></div></div>
+    </div>
+
+    <div class="sec-tag reveal" style="margin-top:64px">Adopters</div>
+    <h2 class="reveal">谁在用 LiteLLM</h2>
+    <p class="sec-desc reveal">被各大平台与开源项目作为 LLM 接入层。</p>
+    <div class="adopters">
+      <span class="adopt reveal">Netflix<span class="tag">视频流媒体巨头</span></span>
+      <span class="adopt reveal">Stripe<span class="tag">在线支付</span></span>
+      <span class="adopt reveal">Greptile<span class="tag">AI 代码检索</span></span>
+      <span class="adopt reveal">OpenHands<span class="tag">开源 AI 编程代理</span></span>
+      <span class="adopt reveal">OpenAI Agents SDK<span class="tag">官方 Agent 工具链</span></span>
+      <span class="adopt reveal">Google ADK<span class="tag">Agent 开发套件</span></span>
+    </div>
+  </div>
+</section>
+
+<!-- ================= LICENSE ================= -->
+<section id="license">
+  <div class="container">
+    <div class="sec-tag reveal">License & Enterprise</div>
+    <h2 class="reveal">开源核心 + 企业增值</h2>
+    <div class="lic-grid">
+      <div class="lic reveal">
+        <div class="title">🌱 开源版（MIT）</div>
+        <div class="price">免费 · 自托管 · 社区支持</div>
+        <ul>
+          <li>核心代码 MIT 许可（企业目录除外）</li>
+          <li>Python SDK + AI Gateway 全部核心功能</li>
+          <li>虚拟密钥、成本追踪、负载均衡、Guardrails</li>
+          <li>Admin Dashboard 管理面板</li>
+          <li>社区 Discord / Slack 支持</li>
+          <li>100+ 提供商接入能力</li>
+        </ul>
+      </div>
+      <div class="lic ent reveal">
+        <div class="title">💎 企业版</div>
+        <div class="price">商业许可 · 按需订阅</div>
+        <ul>
+          <li>SSO 单点登录（SAML / OIDC）</li>
+          <li>商业许可功能：审计日志、高级治理等</li>
+          <li>Feature Prioritization 功能优先排期</li>
+          <li>定制化集成开发</li>
+          <li>专属 Slack / Discord 支持通道</li>
+          <li>定制 SLA 与安全合规支持</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= TIMELINE ================= -->
+<section style="padding-top:20px">
+  <div class="container">
+    <div class="sec-tag reveal">History</div>
+    <h2 class="reveal">发展历程</h2>
+    <div class="timeline" style="max-width:760px">
+      <div class="tl-item reveal"><div class="tl-date">2023-07</div><div class="tl-title">BerriAI 创建 LiteLLM</div><div class="tl-desc">以"统一接口调用所有 LLM"为使命开源，迅速成为最流行的 LLM 统一 SDK。</div></div>
+      <div class="tl-item reveal"><div class="tl-date">2023 W23</div><div class="tl-title">入选 Y Combinator</div><div class="tl-desc">成为 YC 23 冬季批成员，获得加速成长与行业背书。</div></div>
+      <div class="tl-item reveal"><div class="tl-date">2023 → 2024</div><div class="tl-title">从 SDK 走向网关</div><div class="tl-desc">推出 Proxy Server（AI Gateway）与 Admin 面板，补齐虚拟密钥、预算、限流等生产能力，成为 LLMOps 基础设施标配。</div></div>
+      <div class="tl-item reveal"><div class="tl-date">2024 → 2025</div><div class="tl-title">生态扩张</div><div class="tl-desc">支持提供商从几十家增长到 100+；MCP 网关、A2A 协议支持陆续落地；被 OpenAI Agents SDK、Google ADK 等采纳。</div></div>
+      <div class="tl-item reveal"><div class="tl-date">2025 → 2026</div><div class="tl-title">Rust 内核重写</div><div class="tl-desc">引入 Rust 核心引擎，官方基准 P95 延迟降至 8ms @ 1k RPS，同时保留 Python SDK 开发体验。</div></div>
+      <div class="tl-item reveal"><div class="tl-date">2026-08</div><div class="tl-title">v1.98.0 · 57k+ Stars</div><div class="tl-desc">保持高频迭代（日更 dev、周更 stable），GitHub 57.2k stars / 10.8k forks，LLM 网关领域事实标准。</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= REFS ================= -->
+<section style="padding-top:0">
+  <div class="container">
+    <div class="sec-tag reveal">Resources</div>
+    <h2 class="reveal">参考资料</h2>
+    <div class="refs">
+      <a class="ref reveal" href="https://github.com/BerriAI/litellm" target="_blank" rel="noopener"><div class="t">🐙 GitHub</div><div class="d">github.com/BerriAI/litellm</div></a>
+      <a class="ref reveal" href="https://docs.litellm.ai" target="_blank" rel="noopener"><div class="t">📖 官方文档</div><div class="d">docs.litellm.ai</div></a>
+      <a class="ref reveal" href="https://pypi.org/project/litellm/" target="_blank" rel="noopener"><div class="t">📦 PyPI</div><div class="d">pypi.org/project/litellm</div></a>
+      <a class="ref reveal" href="https://models.litellm.ai" target="_blank" rel="noopener"><div class="t">🤖 模型价格页</div><div class="d">models.litellm.ai</div></a>
+      <a class="ref reveal" href="https://docs.litellm.ai/docs/benchmarks" target="_blank" rel="noopener"><div class="t">⚡ 性能基准</div><div class="d">docs.litellm.ai/docs/benchmarks</div></a>
+      <a class="ref reveal" href="https://docs.litellm.ai/docs/providers" target="_blank" rel="noopener"><div class="t">🌐 提供商列表</div><div class="d">docs.litellm.ai/docs/providers</div></a>
+      <a class="ref reveal" href="https://discord.gg/wuPM9dRgDw" target="_blank" rel="noopener"><div class="t">💬 Discord 社区</div><div class="d">discord.gg/wuPM9dRgDw</div></a>
+      <a class="ref reveal" href="https://www.litellm.ai" target="_blank" rel="noopener"><div class="t">🌍 官网</div><div class="d">litellm.ai</div></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <p>本页面由 AI 整理制作 · 数据截至 2026-08-25 · LiteLLM © BerriAI · MIT License</p>
+    <p style="margin-top:6px">Made with <span class="heart">❤</span> · 仅供学习研究，请以官方文档为准</p>
+  </div>
+</footer>
+
+</div><!-- /content-wrap -->
+
+<script>
+// ---- counters ----
+function animateCount(el){
+  const target = +el.dataset.count;
+  const suffix = el.dataset.suffix || '';
+  const dur = 1400, t0 = performance.now();
+  function tick(now){
+    const p = Math.min((now - t0) / dur, 1);
+    const eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(target * eased).toLocaleString('en-US') + suffix;
+    if (p < 1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+// ---- reveal on scroll ----
+const io = new IntersectionObserver((entries)=>{
+  for (const e of entries){
+    if (e.isIntersecting){
+      e.target.classList.add('in');
+      e.target.querySelectorAll('.num[data-count]').forEach(animateCount);
+      io.unobserve(e.target);
+    }
+  }
+},{threshold:.12});
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+// stats counters inside hero have .reveal but are direct children; observe them too
+document.querySelectorAll('.stat.reveal').forEach(el => io.observe(el));
+
+// ---- tabs ----
+const tabs = document.querySelectorAll('.tab');
+const fnames = {'t1':'python_sdk.py','t2':'terminal / config.yaml','t3':'openai_client.py','t4':'docker / helm / terraform'};
+tabs.forEach(tab => tab.addEventListener('click', () => {
+  tabs.forEach(t => t.classList.remove('active'));
+  tab.classList.add('active');
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById(tab.dataset.tab).classList.add('active');
+  document.getElementById('fname').textContent = fnames[tab.dataset.tab];
+}));
+
+// ---- copy ----
+let curText = '';
+function collectPanelText(){
+  const active = document.querySelector('.panel.active pre');
+  curText = active ? active.innerText : '';
+}
+function copyCode(){
+  collectPanelText();
+  navigator.clipboard.writeText(curText).then(() => {
+    const b = document.querySelector('.copy-btn');
+    const old = b.textContent;
+    b.textContent = '✅ 已复制';
+    setTimeout(() => b.textContent = old, 1600);
+  }).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = curText; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove();
+  });
+}
+</script>
+</body>
+</html>
